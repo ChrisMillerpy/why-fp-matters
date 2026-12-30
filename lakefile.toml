@@ -5,3 +5,7 @@ defaultTargets = ["whyfpmatters"]
 [[lean_exe]]
 name = "whyfpmatters"
 root = "Main"
+
+[[lean_lib]]
+name = "WhyFPMatters"
+globs = ["WhyFPMatters.Modules.+"]

@@ -405,10 +405,154 @@ redtree (f : α → List (Tree α) → Tree α)
         (a : List (Tree α)) 
         : Tree α → α
 
+This is actually wrong! We make the naive type signature further down.
+
 Ahh this last hurdle is evading me. I leave it for now, we have learned lots.
--/
+
 -- TODO complete this little side mission to motivate redtree so that we understand 
 -- how to make redtree ourselves.
+
+Ok, having thought about it I think it comes from generalising the most simple concept
+upwards??? That means the nil. There is a bit of confusion in my mind where we
+don't have the generalisations of the types before affect the types after.
+
+For instance the generalisation takes Tree α to β in f, g but Tree α remains in the 
+signature after the brackets. And instead the α becomes a β ???
+
+Hmm no. I think that considering the actual goal instead of type signatures will
+fix things up. So with naive reduce we wanted to take some arguments and then
+transform List α → α, and the generalisation comes from saying "ok, but what
+if we don't force it to output the same type as the one specifying the List"
+
+For instance we could turn each element of the list into strings and then concat
+the strings, so we could make the return type : List α → β
+
+Then look at the signatures of the arguments to see how we facilitate this. Where
+f slots in where cons is, and a where nil is.
+
+reduce (f : α → α → α) (a : α) : List α → β
+  | .nil => a
+  | .cons x xs => f x (reduce f a xs)
+
+So a must be type β for the first case to match the finish
+type
+
+reduce (f : α → α → α) (a : β) : List α → β
+
+The output of (f _ _) must also be β to make it work
+
+reduce (f : α → α → β) (a : β) : List α → β
+
+Looking at the call the second argument to f is provided
+by recusively calling the function at hand. Since we changed
+that return type to β we know the second argument of f must
+also be type beta.
+
+reduce (f : α → β → β) (a : β) : List α → β
+
+there we go.
+
+
+Now circling back to generalising redtree and redforest
+Let's start with naive implementations. Everything is an α
+
+mutual
+def redtree {α : Type} 
+    (f : α → α → α) -- replaces Tree.node constructor
+    (g : α → α → α) -- replaces List.cons constructor
+    (a : α)         -- replaces List.nil  constructor
+    : Tree α → α
+  | .node x subtrees =>
+    f x (redforest f g a subtrees)
+
+def redforest {α : Type}
+    (f : α → α → α) -- replaces Tree.node constructor
+    (g : α → α → α) -- replaces List.cons constructor
+    (a : α)         -- replaces List.nil  constructor
+    : List (Tree α) → α
+  | .nil => a
+  | .cons subtree subtrees => g (redtree f g a subtree) (redforest f g a subtrees)
+end
+
+If we generalise them both to a different but same return type
+maybe that gets us some of the way. so make them Tree α → β and
+List (Tree α) → β. 
+
+Motivating example:
+what about if we wanted to transform a Tree Nat by turning each
+nat into an Int by negating it and then summing these negative values
+Thus our desired return type would be Int ≠ Nat. Generally Tree α → β
+
+This motivates the following changes (we go one
+type change at a time for demonstration purposes):
+- (a : β) to satisfy types on .nil case of redforest
+- (g : α → α → β) for the same reason on .cons case in redforest
+- (g : α → β → β) since the second arg of g is recursive call to redforest
+  which returns a β
+- (g : β → β → β) since first arg of g is call to redtree
+  which returns a β
+- (f : α → α → β) to satisfy type of .node case in redtree
+- (f : α → β → β) since second arg of f is a call to redforest
+  which returns a β
+
+mutual
+def redtree {α β : Type} 
+    (f : α → β → β) -- replaces Tree.node constructor
+    (g : β → β → β) -- replaces List.cons constructor
+    (a : β)         -- replaces List.nil  constructor
+    : Tree α → β
+  | .node x subtrees =>
+    f x (redforest f g a subtrees)
+
+def redforest {α : Type}
+    (f : α → β → β) -- replaces Tree.node constructor
+    (g : β → β → β) -- replaces List.cons constructor
+    (a : β)         -- replaces List.nil  constructor
+    : List (Tree α) → β
+  | .nil => a
+  | .cons subtree subtrees => g (redtree f g a subtree) (redforest f g a subtrees)
+end
+
+Ok now the definition is truly general to return type β. The next upgrade
+comes from asking "why necessitate that redforest and redtree return the
+same type?" what if redforest returned a γ instead of a β. 
+
+Motivating example:
+Negating each Nat node to an Int and then returning that tree
+on the tree. So taking a Tree Nat → Tree Int
+redtree : Tree α → β
+redforest : List (Tree α) → γ
+Where in our example β is Tree Int and γ is List (Tree Int)
+
+This causes the next string of changes to make the types compatible:
+- (a : γ) to resolve .nil case
+- (g : β → β → γ) to resolve the .cons case
+- (g : β → γ → γ) since second arg is recursive call to redforest
+  which returns a γ
+- (f : α → γ → β) since second arg of f is a call to redforest
+  which returns a γ
+
+mutual
+def redtree {α β γ : Type} 
+    (f : α → γ → β) -- replaces Tree.node constructor
+    (g : β → γ → γ) -- replaces List.cons constructor
+    (a : γ)         -- replaces List.nil  constructor
+    : Tree α → β
+  | .node x subtrees =>
+    f x (redforest f g a subtrees)
+
+def redforest {α β γ : Type}
+    (f : α → γ → β) -- replaces Tree.node constructor
+    (g : β → γ → γ) -- replaces List.cons constructor
+    (a : γ)         -- replaces List.nil  constructor
+    : List (Tree α) → γ
+  | .nil => a
+  | .cons subtree subtrees => g (redtree f g a subtree) (redforest f g a subtrees)
+end
+
+Boom, there we go. A fully general implementation of redtree and redforest
+-/
+
 
 #print reduce
 /- >>>
@@ -425,8 +569,21 @@ fun {α β} op initialValue x => List.brecOn x (Hreduce._f op initialValue)
 def List.foldr.{u, v} : {α : Type u} → {β : Type v} → (α → β → β) → β → List α → β :=
 fun {α} {β} f init x => List.brecOn x (List.foldr._f f init)
 <<< -/
-
-
+#print List.rec
+/- >>>
+recursor List.rec.{u_1, u} {α : Type u} {motive : List α → Sort u_1} (nil : motive [])
+  (cons : (head : α) → (tail : List α) → motive tail → motive (head :: tail)) (t : List α) : motive t
+number of parameters: 1 (position 1)
+number of motives: 1 (position 2)
+number of minor premises: 2 (positions 3–4)
+number of indices: 0
+major premise position: 5
+rules:
+  List.rec nil cons []
+    ==> nil
+  List.rec nil cons (head :: tail)
+    ==> cons head tail (List.rec nil cons tail)
+<<< -/
 
 /- We can add all of the labels in a tree of numbers together 
 Every time we see node, put +

@@ -1,0 +1,7 @@
+name = "WhyFPMatters"
+version = "0.1.0"
+defaultTargets = ["whyfpmatters"]
+
+[[lean_exe]]
+name = "whyfpmatters"
+root = "Main"

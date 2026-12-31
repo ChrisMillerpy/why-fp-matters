@@ -79,31 +79,52 @@ def relativesqrt (a0 eps N : Float) : Float :=
 make a new function called lazynear that takes a near function
 -/
 
-partial def lazynear 
+/- I think that we might be able to implement the 
+nested match with monads as well.
+
+We added the monad stuff, it is a bit scuff perhaps, but it is there
+-/
+
+def lookup? {α : Type} (xs : LazyList α) (i : Nat) : Option (α × Thunk (LazyList α)) :=
+  match xs, i with
+  | .nil, _ => none
+  | .cons x xs, 0 => some (x, xs)
+  | .cons _ xs, n + 1 => lookup? xs.get n
+
+partial def lazynear
+    [Monad m]
     (eps : Float) 
     (xs : LazyList Float) 
     (near : Float → Float → Float → Bool) 
-    : Float :=
-  match xs with
-  | .cons a rest =>
-    match rest.get with
-    | .cons b rest =>
-      if near eps a b then
-        b
-      else
-        lazyrelative eps (.cons b rest)
-    | _ => panic! "List has only one element"
-  | _ => panic! "List has no elements"
+    (lookup : LazyList Float → Nat → m (Float × Thunk (LazyList Float)))
+    : m Float := do
+  let (a, _) ← lookup xs 0
+  let (b, rest) ← lookup xs 1
+  if near eps a b then
+    pure b
+  else
+    lazynear eps (.cons b rest.get) near lookup
 
 def withinBool (eps a b : Float) : Bool := Float.abs (b - a) ≤ eps
 def relativeBool (eps a b : Float) : Bool := Float.abs (b - a) ≤ eps * Float.abs b
 
-def nicerelativesqrt (a0 eps N : Float) : Float :=
-  lazynear eps (lazyrepeat (next N) a0) relativeBool
+def nicerelativesqrt (a0 eps N : Float) : Option Float :=
+  lazynear eps (lazyrepeat (next N) a0) relativeBool lookup?
 
-def nicewithinsqrt (a0 eps N : Float) : Float :=
-  lazynear eps (lazyrepeat (next N) a0) withinBool
+def nicewithinsqrt (a0 eps N : Float) : Option Float :=
+  lazynear eps (lazyrepeat (next N) a0) withinBool lookup?
 
-/- I think that we might be able to implement the 
-nested match with monads as well. But this is a TODO
+#eval nicerelativesqrt 10 0.1 2 -- >>> some 1.414526
+#eval nicewithinsqrt 10 0.1 2 -- >> some 1.414526
+
+
+/- Ok, so we have modularised this pretty heavily with
+lazy evaluation and monads with do notation for the lookups.
+
+But now I am starting to think that modularization is a gift
+AND a curse, since now we have some pretty gnarly function 
+signatures.
+
+Perhaps some schooling on how to navigate this situation
+will be necessary to prevent modularisation getting so ugly
 -/

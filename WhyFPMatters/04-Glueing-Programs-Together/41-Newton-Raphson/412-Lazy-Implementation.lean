@@ -117,7 +117,6 @@ def nicewithinsqrt (a0 eps N : Float) : Option Float :=
 #eval nicerelativesqrt 10 0.1 2 -- >>> some 1.414526
 #eval nicewithinsqrt 10 0.1 2 -- >> some 1.414526
 
-
 /- Ok, so we have modularised this pretty heavily with
 lazy evaluation and monads with do notation for the lookups.
 

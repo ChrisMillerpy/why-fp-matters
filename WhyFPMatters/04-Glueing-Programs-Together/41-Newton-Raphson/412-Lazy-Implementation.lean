@@ -29,7 +29,7 @@ def next (N : Float) (x : Float) : Float := (x + N / x) / 2
 partial def lazyrepeat (f : Float → Float) (a : Float) : LazyList Float := 
   LazyList.cons a (lazyrepeat f (f a))
 
-partial def lazywithin (eps : Float) (xs : LazyList Float) : Float :=
+partial def semilazywithin (eps : Float) (xs : LazyList Float) : Float :=
   match xs with -- match in to first element
   | .cons a rest => 
     match rest.get with
@@ -37,12 +37,12 @@ partial def lazywithin (eps : Float) (xs : LazyList Float) : Float :=
       if Float.abs (b - a) ≤ eps then
         b
       else
-        lazywithin eps (.cons b rest)
+        semilazywithin eps (.cons b rest)
     | _ => panic! "List only has one element"
   | _ => panic! "List has no elements"
 
 def lazysqrt (a0 eps N : Float) : Float :=
-  lazywithin eps (lazyrepeat (next N) a0)
+  semilazywithin eps (lazyrepeat (next N) a0)
 
 #eval lazysqrt 10 0.001 2 -- >>> 1.414214
 
@@ -58,7 +58,7 @@ a / b - 1 → 0
 |a - b| ≤ eps * |b|
 -/
 
-partial def lazyrelative (eps : Float) (xs : LazyList Float) : Float :=
+partial def semilazyrelative (eps : Float) (xs : LazyList Float) : Float :=
   match xs with
   | .cons a rest =>
     match rest.get with
@@ -66,12 +66,12 @@ partial def lazyrelative (eps : Float) (xs : LazyList Float) : Float :=
       if Float.abs (b - a) ≤ eps * Float.abs b then
         b
       else
-        lazyrelative eps (.cons b rest)
+        semilazyrelative eps (.cons b rest)
     | _ => panic! "List has only one element"
   | _ => panic! "List has no elements"
 
 def relativesqrt (a0 eps N : Float) : Float :=
-  lazyrelative eps (lazyrepeat (next N) a0)
+  semilazyrelative eps (lazyrepeat (next N) a0)
 
 #eval relativesqrt 10 0.001 2 -- >>> 1.414214
 
@@ -85,7 +85,7 @@ nested match with monads as well.
 We added the monad stuff, it is a bit scuff perhaps, but it is there
 -/
 
-def lookup? {α : Type} (xs : LazyList α) (i : Nat) : Option (α × Thunk (LazyList α)) :=
+def LazyList.lookup? {α : Type} (xs : LazyList α) (i : Nat) : Option (α × Thunk (LazyList α)) :=
   match xs, i with
   | .nil, _ => none
   | .cons x xs, 0 => some (x, xs)
@@ -108,11 +108,20 @@ partial def lazynear
 def withinBool (eps a b : Float) : Bool := Float.abs (b - a) ≤ eps
 def relativeBool (eps a b : Float) : Bool := Float.abs (b - a) ≤ eps * Float.abs b
 
+
+
+def lazyrelative (eps : Float) (xs : LazyList Float) : Option Float :=
+  lazynear eps xs relativeBool LazyList.lookup?
+
 def nicerelativesqrt (a0 eps N : Float) : Option Float :=
-  lazynear eps (lazyrepeat (next N) a0) relativeBool lookup?
+  lazyrelative eps (lazyrepeat (next N) a0)
+
+
+def lazywithin (eps : Float) (xs : LazyList Float) : Option Float :=
+  lazynear eps xs withinBool LazyList.lookup?
 
 def nicewithinsqrt (a0 eps N : Float) : Option Float :=
-  lazynear eps (lazyrepeat (next N) a0) withinBool lookup?
+  lazywithin eps (lazyrepeat (next N) a0)
 
 #eval nicerelativesqrt 10 0.1 2 -- >>> some 1.414526
 #eval nicewithinsqrt 10 0.1 2 -- >> some 1.414526
